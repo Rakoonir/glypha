@@ -13,4 +13,28 @@ html,body,#root{width:100%;height:100%;min-width:0;min-height:0}body{height:100d
 @media(max-width:1050px){.app-shell.sidebar-collapsed{grid-template-columns:64px minmax(360px,1fr)}}
 @media(max-width:760px){.app-shell.sidebar-collapsed{grid-template-columns:52px minmax(0,1fr)}.sidebar .brand{flex-direction:column;gap:9px;padding:0 0 20px}.sidebar .sidebar-toggle{margin-left:0}}
 .sidebar.is-collapsed .nav-item{gap:0}.sidebar.is-collapsed .nav-item small{display:none}
+.brand-mark{display:block;object-fit:contain;background:none;border-radius:0}
+.avatar{display:block;object-fit:contain;background:none;border-radius:0}
+.unicode-tile{height:108px;gap:4px;padding:7px 4px}
+.unicode-tile .glyph{font-size:27px}
+.unicode-name{width:100%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--soft);font-size:8px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.unicode-filter{min-width:0}
+.unicode-filter-label{display:block;margin:0 0 5px 2px;color:var(--muted);font-size:8px;font-weight:700;letter-spacing:.8px;text-transform:uppercase}
+.unicode-filter .settings-dropdown{width:100%;min-width:0;flex:1}
+.unicode-filter .settings-dropdown-trigger{min-height:44px;background:var(--panel);border-color:var(--line)}
+.unicode-filter .settings-dropdown-trigger:hover,.unicode-filter .settings-dropdown-trigger[aria-expanded=true]{border-color:var(--accent);background:var(--hover)}
+.unicode-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.6fr) minmax(0,.6fr);align-items:stretch}
+.unicode-toolbar .search-wrap{grid-column:1/-1;width:100%}
+@media(max-width:1400px){
+  .toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .toolbar .search-wrap{grid-column:1/-1;width:100%}
+  .toolbar .filter-select,.toolbar .grid-control{width:100%;min-width:0;max-width:none}
+  .unicode-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .unicode-toolbar .unicode-filter{width:100%;min-width:0}
+  .unicode-toolbar .unassigned-toggle{min-width:0;white-space:normal;line-height:1.35}
+}
+@media(max-width:760px){
+  .unicode-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .unicode-tile{height:100px}
+}
 @media(max-width:760px){.sidebar .nav-item{gap:0}.sidebar .nav-item small{display:none}}

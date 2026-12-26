@@ -5,6 +5,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { createPortal } from "react-dom";
+import appIcon from "../src-tauri/icons/icon.ico?url";
 import {
   AlertTriangle,
   Check,
@@ -475,7 +476,7 @@ export default function App() {
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <aside className={`sidebar ${sidebarCollapsed ? "is-collapsed" : ""}`}>
         <div className="brand">
-          <div className="brand-mark">G</div>
+          <img className="brand-mark" src={appIcon} alt="Glypha" />
           <div>
             <div className="brand-name">glypha<span>.</span></div>
             <div className="brand-sub">by Rakoonir</div>
@@ -555,7 +556,7 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <div className="avatar">G</div>
+            <img className="avatar" src={appIcon} alt="" />
           </div>
         </header>
         <section className="content">
@@ -570,7 +571,7 @@ export default function App() {
               <span>{view === "unicode" ? t("ZUGEWIESENE CODEPOINTS") : t("ZEICHEN")}</span>
             </div>
           </div>
-          <div className="toolbar">
+          <div className={`toolbar ${view === "unicode" ? "unicode-toolbar" : ""}`}>
             <div className="search-wrap">
               <Search />
               <input value={query} onChange={(event) => { setQuery(event.target.value); setPageSize(240); }} placeholder={t("Zeichen, Name oder Unicode suchen …")} />
@@ -578,14 +579,30 @@ export default function App() {
             </div>
             {view === "unicode" && unicodeDatabase && (
               <>
-                <select className="filter-select" aria-label={t("Unicode-Block")} value={block} onChange={(event) => { setBlock(event.target.value); setPageSize(240); }}>
-                  <option value={allBlocks}>{t("Alle Blöcke")}</option>
-                  {blockNames.map((name) => <option key={name}>{name}</option>)}
-                </select>
-                <select className="filter-select" aria-label={t("Schriftsystem")} value={script} onChange={(event) => { setScript(event.target.value); setBlock(allBlocks); setPageSize(240); }}>
-                  <option value="">{t("Alle Schriftsysteme")}</option>
-                  {scriptNames.map((name) => <option key={name}>{name}</option>)}
-                </select>
+                <div className="unicode-filter">
+                  <span className="unicode-filter-label">{t("Unicode-Block")}</span>
+                  <SettingsDropdown
+                    label={t("Unicode-Block")}
+                    value={block}
+                    options={[
+                      { value: allBlocks, label: t("Alle Blöcke") },
+                      ...blockNames.map((name) => ({ value: name, label: name })),
+                    ]}
+                    onChange={(value) => { setBlock(value); setPageSize(240); }}
+                  />
+                </div>
+                <div className="unicode-filter">
+                  <span className="unicode-filter-label">{t("Schriftsystem")}</span>
+                  <SettingsDropdown
+                    label={t("Schriftsystem")}
+                    value={script}
+                    options={[
+                      { value: "", label: t("Alle Schriftsysteme") },
+                      ...scriptNames.map((name) => ({ value: name, label: name })),
+                    ]}
+                    onChange={(value) => { setScript(value); setBlock(allBlocks); setPageSize(240); }}
+                  />
+                </div>
                 <label className="unassigned-toggle" title={t("Auch noch nicht zugewiesene Werte im ausgewählten Bereich anzeigen")}>
                   <input type="checkbox" checked={includeUnassigned} onChange={(event) => { setIncludeUnassigned(event.target.checked); setPageSize(240); }} />
                   <span>{t("Alle Codepoints")}</span>
@@ -625,7 +642,7 @@ export default function App() {
                 {visible.map((character, index) => (
                   <button
                     key={`${character.char}-${index}`}
-                    className={`glyph-tile ${selected?.char === character.char ? "is-selected" : ""} ${collection.includes(character.char) ? "in-collection" : ""}`}
+                    className={`glyph-tile ${view === "unicode" ? "unicode-tile" : ""} ${selected?.char === character.char ? "is-selected" : ""} ${collection.includes(character.char) ? "in-collection" : ""}`}
                     aria-label={`${t(character.name)} ${character.code}`}
                     onClick={() => selectTile(character)}
                     onDoubleClick={() => void copy(character)}
@@ -636,6 +653,7 @@ export default function App() {
                     title={`${t(character.name)} · ${character.code}${collection.includes(character.char) ? ` · ${t("In Sammlung")}` : ""}`}
                   >
                     <span className="glyph">{character.char}</span>
+                    {view === "unicode" && <span className="unicode-name">{t(character.name)}</span>}
                     <span className="glyph-code">{character.code}</span>
                     {favorites.includes(character.char) && <Star className="tile-star" />}
                     {selectionMode && collection.includes(character.char) && <Check className="tile-check" />}
