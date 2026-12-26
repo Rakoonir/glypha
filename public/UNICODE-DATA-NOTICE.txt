@@ -1,0 +1,9 @@
+Unicode 17.0 character data in unicode-17.json is derived from the Unicode
+Character Database (UnicodeData.txt, Blocks.txt, and Scripts.txt).
+
+Copyright © 1991-2025 Unicode, Inc.
+Unicode and the Unicode Logo are registered trademarks of Unicode, Inc. in
+the United States and other countries.
+
+For terms of use and license information, see:
+https://www.unicode.org/terms_of_use.html
