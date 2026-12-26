@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "@tauri-apps/api/core";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "@tauri-apps/plugin-updater";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -42,6 +45,7 @@ type View = "category" | "favorites" | "history" | "unicode" | "emoji" | "collec
 type GlyphCollection = { id: string; name: string; characters: string[] };
 type CharacterMenuState = { character: GlyphCharacter; x: number; y: number };
 type PaletteId = "violet" | "ocean" | "mint" | "rose" | "amber" | "custom";
+type UpdateStatus = "idle" | "checking" | "available" | "installing" | "up-to-date" | "error";
 const palettes: Array<{ id: Exclude<PaletteId, "custom">; name: string; accent: string; accent2: string }> = [
   { id: "violet", name: "Violett", accent: "#a78bfa", accent2: "#8968e8" },
   { id: "ocean", name: "Ozean", accent: "#38bdf8", accent2: "#0284c7" },
@@ -138,6 +142,9 @@ export default function App() {
   const [view, setView] = useState<View>("category");
   const [toast, setToast] = useState("");
   const [settings, setSettings] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>("idle");
+  const [updateVersion, setUpdateVersion] = useState("");
+  const updateCheckStarted = useRef(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [gridSize, setGridSize] = useState<number>(() => read("glyph-grid-size", 7));
   const [palette, setPalette] = useState<PaletteId>(() => read<PaletteId>("glyph-palette", "violet"));
@@ -165,6 +172,27 @@ export default function App() {
     item.id === "default" && item.name === "Meine Sammlung"
       ? t("Meine Sammlung")
       : item.name;
+  const checkForUpdates = async (automatic = false) => {
+    if (!isTauri()) return;
+    setUpdateStatus("checking");
+    try {
+      const update = await check();
+      if (!update) {
+        setUpdateStatus("up-to-date");
+        return;
+      }
+      setUpdateVersion(update.version);
+      setUpdateStatus("available");
+      if (!window.confirm(t("Version {version} ist verfügbar. Jetzt herunterladen und installieren?", { version: update.version }))) return;
+      setUpdateStatus("installing");
+      await update.downloadAndInstall();
+      await relaunch();
+    } catch (error) {
+      console.error("Could not check for or install a Glypha update.", error);
+      setUpdateStatus("error");
+      if (automatic) setToast(t("Die Updateprüfung ist fehlgeschlagen. Bitte prüfe deine Internetverbindung."));
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem("glyph-language", JSON.stringify(language));
@@ -176,6 +204,11 @@ export default function App() {
         console.error("Could not update the Glypha window title.", error);
       });
     }
+  }, [language]);
+  useEffect(() => {
+    if (updateCheckStarted.current || !isTauri()) return;
+    updateCheckStarted.current = true;
+    void checkForUpdates(true);
   }, [language]);
   useEffect(() => {
     localStorage.setItem("glyph-theme", JSON.stringify(theme));
@@ -729,7 +762,7 @@ export default function App() {
       {settings && (
         <div className="modal-backdrop" onClick={() => setSettings(false)}>
           <div className="settings-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="modal-title"><div><h2>{t("Einstellungen")}</h2><p>{t("Darstellung und Design-System anpassen.")}</p></div><button aria-label={t("Schließen")} onClick={() => setSettings(false)}><X /></button></div>
+            <div className="modal-title"><div><h2>{t("Einstellungen")}</h2><p>{t("Darstellung, Updates und Design-System anpassen.")}</p></div><button aria-label={t("Schließen")} onClick={() => setSettings(false)}><X /></button></div>
             <div className="settings-section-label">{t("DESIGN-SYSTEM")}</div>
             <div className="setting-row">
               <span><b>{t("Darstellung")}</b><small>{t("Hell, dunkel oder dem System folgen")}</small></span>
@@ -749,6 +782,17 @@ export default function App() {
                 onChange={setLanguage}
               />
             </div>
+            {isTauri() && (
+              <div className="setting-row">
+                <span>
+                  <b>{t("Softwareupdates")}</b>
+                  <small>{updateStatus === "idle" ? t("Beim Start automatisch nach Updates suchen") : t(updateStatus === "checking" ? "Suche nach Updates …" : updateStatus === "available" ? "Version {version} ist verfügbar" : updateStatus === "installing" ? "Update wird heruntergeladen und installiert …" : updateStatus === "up-to-date" ? "Du verwendest die neueste Version" : "Update fehlgeschlagen. Bitte versuche es erneut.", { version: updateVersion })}</small>
+                </span>
+                <button onClick={() => void checkForUpdates()} disabled={updateStatus === "checking" || updateStatus === "installing"}>
+                  {t("Nach Updates suchen")}
+                </button>
+              </div>
+            )}
             <div className="setting-row">
               <span><b>{t("Farbpalette")}</b><small>{t("Akzentfarben für Bedienelemente")}</small></span>
               <SettingsDropdown

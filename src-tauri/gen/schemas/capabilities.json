@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Standardberechtigungen für Glyph","local":true,"windows":["main"],"permissions":["core:default","clipboard-manager:allow-write-text"]}}
+{"default":{"identifier":"default","description":"Standardberechtigungen für Glypha","local":true,"windows":["main"],"permissions":["core:default","clipboard-manager:allow-write-text","process:allow-restart","updater:default"]}}

@@ -116,6 +116,29 @@ npm run tauri build
 
 Tauri creates the platform-specific application bundle or installer. Available formats depend on your operating system and installed build prerequisites.
 
+## 🔄 Automatic updates and releases
+
+Glypha checks for updates when the desktop app starts and asks before downloading and installing one. You can also check manually in **Settings → Software updates**. Updates are signed and distributed through GitHub Releases.
+
+### Configure release signing (maintainers)
+
+1. Keep the updater private key (`glypha-updater.key`) outside the repository and never commit or share it.
+2. In the repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Create a secret named `TAURI_SIGNING_PRIVATE_KEY` and paste in the contents of the private key file. The current key has no password configured.
+
+### Publish a release
+
+1. Set the same new version in `package.json` and `package-lock.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
+2. Commit and push those changes to `main`.
+3. Create and push a matching semantic version tag, for example:
+
+   ```bash
+   git tag v0.3.0
+   git push origin v0.3.0
+   ```
+
+The **Publish release** workflow checks that the tag and all three manifest versions match, builds the Windows x64 NSIS installer, signs the updater artifacts, and publishes them with `latest.json` to a GitHub Release. The workflow requires the `TAURI_SIGNING_PRIVATE_KEY` repository secret above.
+
 <details>
   <summary><strong>Run only the web frontend</strong></summary>
 
@@ -132,7 +155,7 @@ Tauri creates the platform-specific application bundle or installer. Available f
 2. Select a category or type in the search field. In the Unicode browser, search by name or enter a code point such as `U+03C0`.
 3. Select a tile to open its details. Click **Copy Character** or double-click the tile to copy it.
 4. Click the star to favorite a character. Use the collection action or right-click menu to add it to a collection.
-5. Open **Settings** to adjust the theme, colors, and grid size.
+5. Open **Settings** to adjust the theme, colors, grid size, language, and (in the desktop app) check for updates.
 
 By default, the Unicode browser shows assigned characters. Turn on **All Codepoints** to include unassigned values in the selected range. Rendering depends on the fonts available on your system, so some glyphs may look different or be unavailable.
 

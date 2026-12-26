@@ -1,0 +1,73 @@
+name: Publish release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate release version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "Release tag must use the vX.Y.Z format."
+          }
+          $version = $tag.Substring(1)
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $npmVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $npmLockVersion = (Get-Content package-lock.json -Raw | ConvertFrom-Json -AsHashtable).packages[""].version
+          $cargoManifest = Get-Content src-tauri/Cargo.toml -Raw
+          $cargoVersionMatches = $cargoManifest -match ('(?sm)\[package\].*?^version\s*=\s*"' + [regex]::Escape($version) + '"\s*$')
+          if ($tauriVersion -ne $version -or $npmVersion -ne $version -or $npmLockVersion -ne $version -or -not $cargoVersionMatches) {
+            throw "Tag $tag must match the package.json, package-lock.json, tauri.conf.json, and Cargo.toml versions."
+          }
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Verify signing key is configured
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
+            throw "Add the TAURI_SIGNING_PRIVATE_KEY repository secret before publishing."
+          }
+
+      - name: Build and publish Windows installer
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Glypha ${{ github.ref_name }}
+          releaseBody: "See the commit history for changes in this release."
+          releaseDraft: false
+          prerelease: false
+          generateReleaseNotes: true
+          args: --bundles nsis
+          updaterJsonPreferNsis: true
