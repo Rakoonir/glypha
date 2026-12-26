@@ -27,13 +27,12 @@ import {
   characters,
   emojiCategories,
   emojiCharacters,
-  searchCharacters,
   type GlyphCharacter,
 } from "./lib/characters";
 import { isGlyphPossiblyMissing } from "./lib/fontSupport";
+import { isLanguage, translate, type Language } from "./lib/localization";
 import {
   findUnicodeCharacters,
-  getUnicodeCharacter,
   loadUnicodeDatabase,
   type UnicodeDatabase,
 } from "./lib/unicode";
@@ -103,19 +102,27 @@ const characterFromText = (char: string): GlyphCharacter => {
       .join(" "),
   };
 };
-const matches = (character: GlyphCharacter, query: string): boolean => {
+const matches = (character: GlyphCharacter, query: string, language: Language): boolean => {
   const term = query.trim().toLocaleLowerCase();
+  const localizedName = translate(language, character.name).toLocaleLowerCase();
+  const localizedCategory = translate(language, character.category).toLocaleLowerCase();
   return (
     !term ||
     character.char.toLocaleLowerCase().includes(term) ||
     character.name.toLocaleLowerCase().includes(term) ||
+    localizedName.includes(term) ||
     character.code.toLocaleLowerCase().includes(term) ||
     character.category.toLocaleLowerCase().includes(term) ||
+    localizedCategory.includes(term) ||
     !!character.keywords?.some((keyword) => keyword.toLocaleLowerCase().includes(term))
   );
 };
 
 export default function App() {
+  const [language, setLanguage] = useState<Language>(() => {
+    const stored = read<unknown>("glyph-language", "de");
+    return isLanguage(stored) ? stored : "de";
+  });
   const [theme, setTheme] = useState<Theme>(() => read<Theme>("glyph-theme", "dark"));
   const [category, setCategory] = useState("Beliebt");
   const [query, setQuery] = useState("");
@@ -144,7 +151,32 @@ export default function App() {
   const activeCollection = collections.find((item) => item.id === activeCollectionId) ?? collections[0];
   const collection = activeCollection.characters;
   const selectedPalette = palettes.find((item) => item.id === palette) ?? palettes[0];
+  const t = (text: string, values?: Record<string, string | number>) =>
+    translate(language, text, values);
+  const numberLocale = language === "en" ? "en-US" : "de-DE";
+  const localizeUnicodeError = (message: string) =>
+    message.startsWith("Unicode-Daten konnten nicht geladen werden")
+      ? message.replace(
+          "Unicode-Daten konnten nicht geladen werden",
+          t("Unicode-Daten konnten nicht geladen werden"),
+        )
+      : message;
+  const displayCollectionName = (item: GlyphCollection) =>
+    item.id === "default" && item.name === "Meine Sammlung"
+      ? t("Meine Sammlung")
+      : item.name;
 
+  useEffect(() => {
+    localStorage.setItem("glyph-language", JSON.stringify(language));
+    document.documentElement.lang = language;
+    const title = language === "en" ? "Glypha – Character Table" : "Glypha – Zeichentabelle";
+    document.title = title;
+    if ("__TAURI_INTERNALS__" in window) {
+      void getCurrentWindow().setTitle(title).catch((error: unknown) => {
+        console.error("Could not update the Glypha window title.", error);
+      });
+    }
+  }, [language]);
   useEffect(() => {
     localStorage.setItem("glyph-theme", JSON.stringify(theme));
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -193,12 +225,12 @@ export default function App() {
         if (!active) return;
         const message = error instanceof Error ? error.message : String(error);
         setUnicodeError(message);
-        setToast(message);
+        setToast(localizeUnicodeError(message));
       });
     return () => {
       active = false;
     };
-  }, [view, unicodeDatabase, unicodeError]);
+  }, [view, unicodeDatabase, unicodeError, language]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -229,16 +261,26 @@ export default function App() {
 
   const visible = useMemo(() => {
     if (view === "favorites") {
-      return favorites.map(characterFromText).filter((character) => matches(character, query));
+      return favorites
+        .map(characterFromText)
+        .filter((character) => matches(character, query, language));
     }
     if (view === "history") {
-      return history.map(characterFromText).filter((character) => matches(character, query));
+      return history
+        .map(characterFromText)
+        .filter((character) => matches(character, query, language));
     }
     if (view === "collection") {
-      return collection.map(characterFromText).filter((character) => matches(character, query));
+      return collection
+        .map(characterFromText)
+        .filter((character) => matches(character, query, language));
     }
     if (view === "emoji") {
-      return emojiCharacters.filter((character) => matches(character, query) && (category === "Alle Emojis" || character.category === category));
+      return emojiCharacters.filter(
+        (character) =>
+          matches(character, query, language) &&
+          (category === "Alle Emojis" || character.category === category),
+      );
     }
     if (view === "unicode" && unicodeDatabase) {
       return findUnicodeCharacters(
@@ -248,12 +290,19 @@ export default function App() {
         script,
         includeUnassigned,
         pageSize,
+        language,
       );
     }
-    return view === "category" ? searchCharacters(query, category) : [];
+    return view === "category"
+      ? characters.filter(
+          (character) =>
+            (category === "Alle Zeichen" || character.category === category) &&
+            matches(character, query, language),
+        )
+      : [];
   }, [
     view, favorites, query, history, collection, category, unicodeDatabase, block, script,
-    includeUnassigned, pageSize,
+    includeUnassigned, pageSize, language,
   ]);
   const isFavorite = !!selected && favorites.includes(selected.char);
   const unicodeCodePointCount = unicodeDatabase
@@ -281,7 +330,7 @@ export default function App() {
         await navigator.clipboard.writeText(text);
         return true;
       } catch {
-        setToast("Kopieren nicht möglich. Bitte prüfe die Zwischenablage-Berechtigung.");
+        setToast(t("Kopieren nicht möglich. Bitte prüfe die Zwischenablage-Berechtigung."));
         return false;
       }
     }
@@ -289,11 +338,11 @@ export default function App() {
   async function copy(character: GlyphCharacter) {
     if (!(await copyText(character.char))) return;
     setHistory((previous) => [character.char, ...previous.filter((char) => char !== character.char)].slice(0, 60));
-    setToast(`${character.char} kopiert`);
+    setToast(t("{character} kopiert", { character: character.char }));
   }
   async function copyCollection() {
     if (!collection.length) {
-      setToast("Die Sammlung ist noch leer");
+      setToast(t("Die Sammlung ist noch leer"));
       return;
     }
     if (!(await copyText(collection.join("")))) return;
@@ -301,7 +350,15 @@ export default function App() {
       ...collection.slice().reverse().filter((char) => !previous.includes(char)),
       ...previous,
     ].slice(0, 60));
-    setToast(`${collection.length} Zeichen aus „${activeCollection.name}“ kopiert`);
+    const name = displayCollectionName(activeCollection);
+    setToast(
+      collection.length === 1
+        ? t("Ein Zeichen aus „{name}“ kopiert", { name })
+        : t("{count} Zeichen aus „{name}“ kopiert", {
+            count: collection.length.toLocaleString(numberLocale),
+            name,
+          }),
+    );
   }
   function addToCollection(character: GlyphCharacter) {
     toggleCollectionMembership(character, activeCollection.id);
@@ -309,7 +366,7 @@ export default function App() {
   function toggleCollectionMembership(character: GlyphCharacter, collectionId: string) {
     const target = collections.find((item) => item.id === collectionId);
     if (!target) {
-      setToast("Die ausgewählte Sammlung ist nicht verfügbar");
+      setToast(t("Die ausgewählte Sammlung ist nicht verfügbar"));
       return;
     }
     const removing = target.characters.includes(character.char);
@@ -327,8 +384,8 @@ export default function App() {
     );
     setToast(
       removing
-        ? `Aus „${target.name}“ entfernt`
-        : `Zu „${target.name}“ hinzugefügt`,
+        ? t("Aus „{name}“ entfernt", { name: displayCollectionName(target) })
+        : t("Zu „{name}“ hinzugefügt", { name: displayCollectionName(target) }),
     );
   }
   function openCharacterMenu(character: GlyphCharacter, x: number, y: number) {
@@ -343,11 +400,11 @@ export default function App() {
   function createCollection() {
     const name = newCollectionName.trim();
     if (!name) {
-      setToast("Gib einen Namen für die Sammlung ein");
+      setToast(t("Gib einen Namen für die Sammlung ein"));
       return;
     }
     if (collections.some((item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-      setToast("Es gibt bereits eine Sammlung mit diesem Namen");
+      setToast(t("Es gibt bereits eine Sammlung mit diesem Namen"));
       return;
     }
     const newCollection = { id: crypto.randomUUID(), name, characters: [] };
@@ -357,7 +414,7 @@ export default function App() {
     setSelectionMode(false);
     setNewCollectionName("");
     setCreateCollectionOpen(false);
-    setToast(`Sammlung „${name}“ angelegt`);
+    setToast(t("Sammlung „{name}“ angelegt", { name }));
   }
   function toggleFavorite(character: GlyphCharacter) {
     setFavorites((previous) =>
@@ -393,50 +450,50 @@ export default function App() {
           <button
             className="sidebar-toggle"
             type="button"
-            aria-label={sidebarCollapsed ? "Sidebar ausklappen" : "Sidebar einklappen"}
-            title={sidebarCollapsed ? "Sidebar ausklappen" : "Sidebar einklappen"}
+            aria-label={sidebarCollapsed ? t("Sidebar ausklappen") : t("Sidebar einklappen")}
+            title={sidebarCollapsed ? t("Sidebar ausklappen") : t("Sidebar einklappen")}
             aria-expanded={!sidebarCollapsed}
             onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
           >
             <ChevronRight />
           </button>
         </div>
-        <button title="Alle Zeichen" className={`nav-item ${view === "category" ? "active" : ""}`} onClick={() => openView("category", "Beliebt")}>
-          <Grid3X3 /> Alle Zeichen
+        <button title={t("Alle Zeichen")} className={`nav-item ${view === "category" ? "active" : ""}`} onClick={() => openView("category", "Beliebt")}>
+          <Grid3X3 /> {t("Alle Zeichen")}
         </button>
         <button title="Unicode" className={`nav-item ${view === "unicode" ? "active" : ""}`} onClick={() => openView("unicode")}>
-          <span className="nav-symbol">U+</span> Unicode <small>{unicodeDatabase ? unicodeCodePointCount.toLocaleString("de-DE") : ""}</small>
+          <span className="nav-symbol">U+</span> Unicode <small>{unicodeDatabase ? unicodeCodePointCount.toLocaleString(numberLocale) : ""}</small>
         </button>
         <button title="Emojis" className={`nav-item ${view === "emoji" ? "active" : ""}`} onClick={() => openView("emoji", emojiCategories[0])}>
           <Smile /> Emojis
         </button>
-        <button title="Favoriten" className={`nav-item ${view === "favorites" ? "active" : ""}`} onClick={() => openView("favorites")}>
-          <Star /> Favoriten <small>{favorites.length}</small>
+        <button title={t("Favoriten")} className={`nav-item ${view === "favorites" ? "active" : ""}`} onClick={() => openView("favorites")}>
+          <Star /> {t("Favoriten")} <small>{favorites.length}</small>
         </button>
-        <button title="Sammlungen" className={`nav-item ${view === "collection" ? "active" : ""}`} onClick={() => openView("collection")}>
-          <Layers /> Sammlungen <small>{collections.length}</small>
+        <button title={t("Sammlungen")} className={`nav-item ${view === "collection" ? "active" : ""}`} onClick={() => openView("collection")}>
+          <Layers /> {t("Sammlungen")} <small>{collections.length}</small>
         </button>
-        <button title="Zuletzt verwendet" className={`nav-item ${view === "history" ? "active" : ""}`} onClick={() => openView("history")}>
-          <Clock3 /> Zuletzt verwendet
+        <button title={t("Zuletzt verwendet")} className={`nav-item ${view === "history" ? "active" : ""}`} onClick={() => openView("history")}>
+          <Clock3 /> {t("Zuletzt verwendet")}
         </button>
         {view === "emoji" ? (
           <>
-            <div className="side-label">EMOJI-UNTERKATEGORIEN</div>
+            <div className="side-label">{t("EMOJI-UNTERKATEGORIEN")}</div>
             <div className="category-list">
               {emojiCategories.map((emojiCategory) => (
                 <button key={emojiCategory} className={`category-item ${category === emojiCategory ? "chosen" : ""}`} onClick={() => setCategory(emojiCategory)}>
-                  <i /> {emojiCategory} <ChevronRight />
+                  <i /> {t(emojiCategory)} <ChevronRight />
                 </button>
               ))}
             </div>
           </>
         ) : view === "category" ? (
           <>
-            <div className="side-label">KATEGORIEN</div>
+            <div className="side-label">{t("KATEGORIEN")}</div>
             <div className="category-list">
               {categories.map((item) => (
                 <button key={item} className={`category-item ${category === item ? "chosen" : ""}`} onClick={() => { setView("category"); setCategory(item); }}>
-                  <i /> {item} <ChevronRight />
+                  <i /> {t(item)} <ChevronRight />
                 </button>
               ))}
             </div>
@@ -444,9 +501,9 @@ export default function App() {
         ) : null}
         <div className="sidebar-bottom">
           <div className="tip-card">
-            ✦ <span><b>Schnell kopieren</b><p>Doppelklick oder Strg+C kopiert. Rechtsklick öffnet weitere Aktionen.</p></span>
+            ✦ <span><b>{t("Schnell kopieren")}</b><p>{t("Doppelklick oder Strg+C kopiert. Rechtsklick öffnet weitere Aktionen.")}</p></span>
           </div>
-          <button title="Einstellungen" className="nav-item" onClick={() => setSettings(true)}><Settings2 /> Einstellungen</button>
+          <button title={t("Einstellungen")} className="nav-item" onClick={() => setSettings(true)}><Settings2 /> {t("Einstellungen")}</button>
           <div className="version">GLYPHA <span>v0.2.0</span></div>
         </div>
       </aside>
@@ -454,13 +511,13 @@ export default function App() {
       <main className="main">
         <header className="topbar">
           <div className="breadcrumbs">
-            Bibliothek <span>/</span>{" "}
-            <b>{view === "favorites" ? "Favoriten" : view === "history" ? "Zuletzt verwendet" : view === "unicode" ? "Unicode 17.0" : view === "emoji" ? "Emojis" : view === "collection" ? activeCollection.name : category}</b>
+            {t("Bibliothek")} <span>/</span>{" "}
+            <b>{view === "favorites" ? t("Favoriten") : view === "history" ? t("Zuletzt verwendet") : view === "unicode" ? "Unicode 17.0" : view === "emoji" ? "Emojis" : view === "collection" ? displayCollectionName(activeCollection) : t(category)}</b>
           </div>
           <div className="top-actions">
             <div className="theme-switch">
               {(["light", "dark", "system"] as Theme[]).map((item) => (
-                <button key={item} className={theme === item ? "selected" : ""} onClick={() => setTheme(item)} title={item}>
+                <button key={item} className={theme === item ? "selected" : ""} onClick={() => setTheme(item)} title={t(item === "light" ? "Hell" : item === "dark" ? "Dunkel" : "System")} aria-label={t(item === "light" ? "Hell" : item === "dark" ? "Dunkel" : "System")}>
                   {item === "light" ? <Sun /> : item === "dark" ? <Moon /> : <Monitor />}
                 </button>
               ))}
@@ -471,64 +528,64 @@ export default function App() {
         <section className="content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">{view === "unicode" ? `UNICODE ${unicodeDatabase?.version ?? "17.0"} · KOMPLETTER CODEPOINT-BEREICH` : view === "emoji" ? "EMOJI-BIBLIOTHEK" : "DEINE UNICODE-BIBLIOTHEK"}</div>
-              <h1>{view === "favorites" ? "Deine Favoriten" : view === "history" ? "Zuletzt verwendet" : view === "unicode" ? "Unicode-Datenbank" : view === "emoji" ? category : view === "collection" ? activeCollection.name : category}</h1>
-              <p>{view === "unicode" ? "Durchsuche Unicode-Blöcke und Schriftsysteme – einschließlich nicht zugewiesener Codepoints." : view === "collection" ? "Deine Zeichen-Sammlung – wähle oben eine Sammlung oder lege eine neue an." : "Finde das passende Zeichen und kopiere es mit einem Klick."}</p>
+              <div className="eyebrow">{view === "unicode" ? `UNICODE ${unicodeDatabase?.version ?? "17.0"} · ${t("KOMPLETTER CODEPOINT-BEREICH")}` : view === "emoji" ? t("EMOJI-BIBLIOTHEK") : t("DEINE UNICODE-BIBLIOTHEK")}</div>
+              <h1>{view === "favorites" ? t("Deine Favoriten") : view === "history" ? t("Zuletzt verwendet") : view === "unicode" ? t("Unicode-Datenbank") : view === "emoji" ? t(category) : view === "collection" ? displayCollectionName(activeCollection) : t(category)}</h1>
+              <p>{view === "unicode" ? t("Durchsuche Unicode-Blöcke und Schriftsysteme – einschließlich nicht zugewiesener Codepoints.") : view === "collection" ? t("Deine Zeichen-Sammlung – wähle oben eine Sammlung oder lege eine neue an.") : t("Finde das passende Zeichen und kopiere es mit einem Klick.")}</p>
             </div>
             <div className="heading-count">
-              <strong>{view === "unicode" && unicodeDatabase ? unicodeCodePointCount.toLocaleString("de-DE") : visible.length}</strong>
-              <span>{view === "unicode" ? "ZUGEWIESENE CODEPOINTS" : "ZEICHEN"}</span>
+              <strong>{view === "unicode" && unicodeDatabase ? unicodeCodePointCount.toLocaleString(numberLocale) : visible.length.toLocaleString(numberLocale)}</strong>
+              <span>{view === "unicode" ? t("ZUGEWIESENE CODEPOINTS") : t("ZEICHEN")}</span>
             </div>
           </div>
           <div className="toolbar">
             <div className="search-wrap">
               <Search />
-              <input value={query} onChange={(event) => { setQuery(event.target.value); setPageSize(240); }} placeholder="Zeichen, Name oder Unicode suchen …" />
-              {query && <button aria-label="Suche löschen" onClick={() => setQuery("")}><X /></button>}
+              <input value={query} onChange={(event) => { setQuery(event.target.value); setPageSize(240); }} placeholder={t("Zeichen, Name oder Unicode suchen …")} />
+              {query && <button aria-label={t("Suche löschen")} onClick={() => setQuery("")}><X /></button>}
             </div>
             {view === "unicode" && unicodeDatabase && (
               <>
-                <select className="filter-select" aria-label="Unicode-Block" value={block} onChange={(event) => { setBlock(event.target.value); setPageSize(240); }}>
-                  <option value={allBlocks}>Alle Blöcke</option>
+                <select className="filter-select" aria-label={t("Unicode-Block")} value={block} onChange={(event) => { setBlock(event.target.value); setPageSize(240); }}>
+                  <option value={allBlocks}>{t("Alle Blöcke")}</option>
                   {blockNames.map((name) => <option key={name}>{name}</option>)}
                 </select>
-                <select className="filter-select" aria-label="Schriftsystem" value={script} onChange={(event) => { setScript(event.target.value); setBlock(allBlocks); setPageSize(240); }}>
-                  <option value="">Alle Schriftsysteme</option>
+                <select className="filter-select" aria-label={t("Schriftsystem")} value={script} onChange={(event) => { setScript(event.target.value); setBlock(allBlocks); setPageSize(240); }}>
+                  <option value="">{t("Alle Schriftsysteme")}</option>
                   {scriptNames.map((name) => <option key={name}>{name}</option>)}
                 </select>
-                <label className="unassigned-toggle" title="Auch noch nicht zugewiesene Werte im ausgewählten Bereich anzeigen">
+                <label className="unassigned-toggle" title={t("Auch noch nicht zugewiesene Werte im ausgewählten Bereich anzeigen")}>
                   <input type="checkbox" checked={includeUnassigned} onChange={(event) => { setIncludeUnassigned(event.target.checked); setPageSize(240); }} />
-                  <span>Alle Codepoints</span>
+                  <span>{t("Alle Codepoints")}</span>
                 </label>
               </>
             )}
             {view !== "unicode" && (
-              <button className={`grid-control ${selectionMode ? "control-active" : ""}`} onClick={() => setSelectionMode((enabled) => !enabled)} title="Mehrfachauswahl umschalten">
-                <ListChecks /> {selectionMode ? "Auswahl aktiv" : "Mehrfachauswahl"}
+              <button className={`grid-control ${selectionMode ? "control-active" : ""}`} onClick={() => setSelectionMode((enabled) => !enabled)} title={t("Mehrfachauswahl umschalten")}>
+                <ListChecks /> {selectionMode ? t("Auswahl aktiv") : t("Mehrfachauswahl")}
               </button>
             )}
             {view === "collection" && (
               <>
                 <select
                   className="filter-select collection-select"
-                  aria-label="Sammlung auswählen"
+                  aria-label={t("Sammlung auswählen")}
                   value={activeCollection.id}
                   onChange={(event) => setActiveCollectionId(event.target.value)}
                 >
-                  {collections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  {collections.map((item) => <option key={item.id} value={item.id}>{displayCollectionName(item)}</option>)}
                 </select>
-                <button className="grid-control" onClick={() => setCreateCollectionOpen(true)}><Plus /> Neue Sammlung</button>
-                <button className="grid-control" onClick={() => void copyCollection()}><Copy /> Sammlung kopieren</button>
+                <button className="grid-control" onClick={() => setCreateCollectionOpen(true)}><Plus /> {t("Neue Sammlung")}</button>
+                <button className="grid-control" onClick={() => void copyCollection()}><Copy /> {t("Sammlung kopieren")}</button>
               </>
             )}
-            <button className="grid-control grid-only" onClick={() => setGridSize((size) => (size >= 9 ? 5 : size + 1))}><Grid3X3 /> Raster</button>
+            <button className="grid-control grid-only" onClick={() => setGridSize((size) => (size >= 9 ? 5 : size + 1))}><Grid3X3 /> {t("Raster")}</button>
           </div>
           {view === "unicode" && !unicodeDatabase && (
             <div className="database-message">
-              {unicodeError ? <><AlertTriangle /><span>{unicodeError}</span><button onClick={retryUnicodeLoad}>Erneut versuchen</button></> : <span>Unicode-Datenbank wird geladen …</span>}
+              {unicodeError ? <><AlertTriangle /><span>{localizeUnicodeError(unicodeError)}</span><button onClick={retryUnicodeLoad}>{t("Erneut versuchen")}</button></> : <span>{t("Unicode-Datenbank wird geladen …")}</span>}
             </div>
           )}
-          {selectionMode && <div className="selection-banner">{collection.length} Zeichen in „{activeCollection.name}“ · Klicke weitere Zeichen zum Hinzufügen oder Entfernen. <button onClick={() => openView("collection")}>Sammlung öffnen</button></div>}
+          {selectionMode && <div className="selection-banner">{collection.length === 1 ? t("Ein Zeichen in „{name}“ · Klicke weitere Zeichen zum Hinzufügen oder Entfernen.", { name: displayCollectionName(activeCollection) }) : t("{count} Zeichen in „{name}“ · Klicke weitere Zeichen zum Hinzufügen oder Entfernen.", { count: collection.length.toLocaleString(numberLocale), name: displayCollectionName(activeCollection) })}<button onClick={() => openView("collection")}>{t("Sammlung öffnen")}</button></div>}
           {visible.length ? (
             <>
               <div className="character-grid" style={{ gridTemplateColumns: `repeat(${gridSize},minmax(0,1fr))` }}>
@@ -536,13 +593,14 @@ export default function App() {
                   <button
                     key={`${character.char}-${index}`}
                     className={`glyph-tile ${selected?.char === character.char ? "is-selected" : ""} ${collection.includes(character.char) ? "in-collection" : ""}`}
+                    aria-label={`${t(character.name)} ${character.code}`}
                     onClick={() => selectTile(character)}
                     onDoubleClick={() => void copy(character)}
                     onContextMenu={(event) => {
                       event.preventDefault();
                       openCharacterMenu(character, event.clientX, event.clientY);
                     }}
-                    title={`${character.name} · ${character.code}${collection.includes(character.char) ? " · In Sammlung" : ""}`}
+                    title={`${t(character.name)} · ${character.code}${collection.includes(character.char) ? ` · ${t("In Sammlung")}` : ""}`}
                   >
                     <span className="glyph">{character.char}</span>
                     <span className="glyph-code">{character.code}</span>
@@ -551,34 +609,34 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              {pageCanGrow && <button className="load-more" onClick={() => setPageSize((size) => size + 240)}>Weitere Codepoints laden</button>}
+              {pageCanGrow && <button className="load-more" onClick={() => setPageSize((size) => size + 240)}>{t("Weitere Codepoints laden")}</button>}
             </>
           ) : view === "unicode" && !unicodeDatabase && !unicodeError ? null : (
             <div className="empty">
-              <Search /><h3>{view === "collection" && !collection.length ? "Deine Sammlung ist leer" : "Keine Zeichen gefunden"}</h3>
-              <p>{view === "collection" && !collection.length ? "Aktiviere die Mehrfachauswahl und füge Zeichen hinzu." : "Versuche einen anderen Suchbegriff oder wähle eine andere Kategorie."}</p>
-              <button onClick={() => { setQuery(""); openView(view === "emoji" ? "emoji" : "category", view === "emoji" ? emojiCategories[0] : "Beliebt"); }}>Suche zurücksetzen</button>
+              <Search /><h3>{view === "collection" && !collection.length ? t("Deine Sammlung ist leer") : t("Keine Zeichen gefunden")}</h3>
+              <p>{view === "collection" && !collection.length ? t("Aktiviere die Mehrfachauswahl und füge Zeichen hinzu.") : t("Versuche einen anderen Suchbegriff oder wähle eine andere Kategorie.")}</p>
+              <button onClick={() => { setQuery(""); openView(view === "emoji" ? "emoji" : "category", view === "emoji" ? emojiCategories[0] : "Beliebt"); }}>{t("Suche zurücksetzen")}</button>
             </div>
           )}
           <div className="list-footer">
-            <span>{visible.length} Zeichen angezeigt{view === "unicode" ? ` · Unicode ${unicodeDatabase?.version ?? "17.0"}` : ""}</span>
+            <span>{language === "en" ? `${visible.length.toLocaleString(numberLocale)} ${visible.length === 1 ? "character" : "characters"} shown` : `${visible.length.toLocaleString(numberLocale)} Zeichen angezeigt`}{view === "unicode" ? ` · Unicode ${unicodeDatabase?.version ?? "17.0"}` : ""}</span>
             <span>Unicode · UTF-8</span>
           </div>
         </section>
       </main>
 
       <aside className="detail-panel">
-        <div className="detail-head">ZEICHENDETAILS<button aria-label="Auswahl schließen" onClick={() => setSelected(null)}><X /></button></div>
+        <div className="detail-head">{t("ZEICHENDETAILS")}<button aria-label={t("Auswahl schließen")} onClick={() => setSelected(null)}><X /></button></div>
         {selected ? (
           <>
             <div className="preview-card">
-              <div className="preview-char">{selected.char}</div><b>{selected.name}</b><small>{selected.category}</small>
+              <div className="preview-char">{selected.char}</div><b>{t(selected.name)}</b><small>{t(selected.category)}</small>
             </div>
             <div className="detail-actions">
-              <button className="copy-button" onClick={() => void copy(selected)}><Copy /> Zeichen kopieren</button>
+              <button className="copy-button" onClick={() => void copy(selected)}><Copy /> {t("Zeichen kopieren")}</button>
               <button
                 className={`favorite-button ${isFavorite ? "favorited" : ""}`}
-                aria-label={isFavorite ? "Favorit entfernen" : "Zu Favoriten hinzufügen"}
+                aria-label={isFavorite ? t("Favorit entfernen") : t("Zu Favoriten hinzufügen")}
                 onClick={() => toggleFavorite(selected)}
                 onContextMenu={(event) => {
                   event.preventDefault();
@@ -589,8 +647,8 @@ export default function App() {
               </button>
               <button
                 className={`favorite-button ${collection.includes(selected.char) ? "favorited" : ""}`}
-                aria-label="Sammlung auswählen"
-                title="Zu einer Sammlung hinzufügen"
+                aria-label={t("Sammlung auswählen")}
+                title={t("Zu einer Sammlung hinzufügen")}
                 onClick={(event) => {
                   const bounds = event.currentTarget.getBoundingClientRect();
                   openCharacterMenu(selected, bounds.left, bounds.bottom);
@@ -605,20 +663,20 @@ export default function App() {
             </div>
             <div className={`font-support ${missingGlyph ? "font-missing" : ""}`}>
               {missingGlyph ? <AlertTriangle /> : <Check />}
-              {missingGlyph ? "Glyph möglicherweise nicht verfügbar" : "Glyph in der Systemschrift erkannt"}
+              {missingGlyph ? t("Glyph möglicherweise nicht verfügbar") : t("Glyph in der Systemschrift erkannt")}
             </div>
             <div className="detail-section">
-              <div className="section-title">INFORMATIONEN</div>
-              <Info label="Unicode" value={selected.code} onCopy={copyText} />
-              <Info label="Zeichen" value={selected.char} onCopy={copyText} />
-              <Info label="HTML Entity" value={`&#${selected.char.codePointAt(0)};`} onCopy={copyText} />
-              <Info label="HTML Hex" value={`&#x${(selected.char.codePointAt(0) || 0).toString(16).toUpperCase()};`} onCopy={copyText} />
-              <Info label="Dezimal" value={String(selected.char.codePointAt(0))} onCopy={copyText} />
-              <Info label="UTF-8" value={Array.from(new TextEncoder().encode(selected.char)).map((byte) => byte.toString(16).toUpperCase().padStart(2, "0")).join(" ")} onCopy={copyText} />
+              <div className="section-title">{t("INFORMATIONEN")}</div>
+              <Info label="Unicode" value={selected.code} onCopy={copyText} copyTitle={t("Wert kopieren")} />
+              <Info label={t("Zeichenwert")} value={selected.char} onCopy={copyText} copyTitle={t("Wert kopieren")} />
+              <Info label="HTML Entity" value={`&#${selected.char.codePointAt(0)};`} onCopy={copyText} copyTitle={t("Wert kopieren")} />
+              <Info label="HTML Hex" value={`&#x${(selected.char.codePointAt(0) || 0).toString(16).toUpperCase()};`} onCopy={copyText} copyTitle={t("Wert kopieren")} />
+              <Info label={t("Dezimal")} value={String(selected.char.codePointAt(0))} onCopy={copyText} copyTitle={t("Wert kopieren")} />
+              <Info label="UTF-8" value={Array.from(new TextEncoder().encode(selected.char)).map((byte) => byte.toString(16).toUpperCase().padStart(2, "0")).join(" ")} onCopy={copyText} copyTitle={t("Wert kopieren")} />
             </div>
-            <p className="detail-hint">Doppelklick oder Strg+C kopiert. Rechtsklick öffnet Aktionen für Favoriten und Sammlungen. Strg+Shift+C kopiert die Sammlung.</p>
+            <p className="detail-hint">{t("Doppelklick oder Strg+C kopiert. Rechtsklick öffnet Aktionen für Favoriten und Sammlungen. Strg+Shift+C kopiert die Sammlung.")}</p>
           </>
-        ) : <p className="no-selection">Wähle ein Zeichen aus, um seine Details anzuzeigen.</p>}
+        ) : <p className="no-selection">{t("Wähle ein Zeichen aus, um seine Details anzuzeigen.")}</p>}
       </aside>
 
       {characterMenu && (
@@ -630,23 +688,23 @@ export default function App() {
           <div
             className="character-context-menu"
             role="menu"
-            aria-label={`Aktionen für ${characterMenu.character.name}`}
+            aria-label={t("Aktionen für {name}", { name: t(characterMenu.character.name) })}
             style={{ left: characterMenu.x, top: characterMenu.y }}
             onPointerDown={(event) => event.stopPropagation()}
             onContextMenu={(event) => event.preventDefault()}
           >
             <div className="character-context-title">
-              <span>{characterMenu.character.name}</span>
+              <span>{t(characterMenu.character.name)}</span>
               <small>{characterMenu.character.code}</small>
             </div>
             <button role="menuitem" onClick={() => { void copy(characterMenu.character); setCharacterMenu(null); }}>
-              <Copy /> Zeichen kopieren
+              <Copy /> {t("Zeichen kopieren")}
             </button>
             <button role="menuitem" onClick={() => { toggleFavorite(characterMenu.character); setCharacterMenu(null); }}>
-              <Star /> {favorites.includes(characterMenu.character.char) ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}
+              <Star /> {favorites.includes(characterMenu.character.char) ? t("Aus Favoriten entfernen") : t("Zu Favoriten hinzufügen")}
             </button>
             <div className="character-context-divider" />
-            <div className="character-context-label">Sammlung auswählen</div>
+            <div className="character-context-label">{t("Sammlung auswählen")}</div>
             {collections.map((item) => {
               const containsCharacter = item.characters.includes(characterMenu.character.char);
               return (
@@ -659,8 +717,8 @@ export default function App() {
                   }}
                 >
                   {containsCharacter ? <Check /> : <Layers />}
-                  <span>{item.name}</span>
-                  <small>{containsCharacter ? "Entfernen" : "Hinzufügen"}</small>
+                  <span>{displayCollectionName(item)}</span>
+                  <small>{containsCharacter ? t("Entfernen") : t("Hinzufügen")}</small>
                 </button>
               );
             })}
@@ -671,48 +729,57 @@ export default function App() {
       {settings && (
         <div className="modal-backdrop" onClick={() => setSettings(false)}>
           <div className="settings-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="modal-title"><div><h2>Einstellungen</h2><p>Darstellung und Design-System anpassen.</p></div><button aria-label="Schließen" onClick={() => setSettings(false)}><X /></button></div>
-            <div className="settings-section-label">DESIGN-SYSTEM</div>
+            <div className="modal-title"><div><h2>{t("Einstellungen")}</h2><p>{t("Darstellung und Design-System anpassen.")}</p></div><button aria-label={t("Schließen")} onClick={() => setSettings(false)}><X /></button></div>
+            <div className="settings-section-label">{t("DESIGN-SYSTEM")}</div>
             <div className="setting-row">
-              <span><b>Darstellung</b><small>Hell, dunkel oder dem System folgen</small></span>
+              <span><b>{t("Darstellung")}</b><small>{t("Hell, dunkel oder dem System folgen")}</small></span>
               <SettingsDropdown
-                label="Darstellung"
+                label={t("Darstellung")}
                 value={theme}
-                options={[{ value: "dark", label: "Dunkel" }, { value: "light", label: "Hell" }, { value: "system", label: "System" }]}
+                options={[{ value: "dark", label: t("Dunkel") }, { value: "light", label: t("Hell") }, { value: "system", label: t("System") }]}
                 onChange={setTheme}
               />
             </div>
             <div className="setting-row">
-              <span><b>Farbpalette</b><small>Akzentfarben für Bedienelemente</small></span>
+              <span><b>{t("Sprache")}</b><small>{t("Anzeigesprache der Anwendung")}</small></span>
               <SettingsDropdown
-                label="Farbpalette"
+                label={t("Sprache")}
+                value={language}
+                options={[{ value: "de", label: "Deutsch" }, { value: "en", label: "English" }]}
+                onChange={setLanguage}
+              />
+            </div>
+            <div className="setting-row">
+              <span><b>{t("Farbpalette")}</b><small>{t("Akzentfarben für Bedienelemente")}</small></span>
+              <SettingsDropdown
+                label={t("Farbpalette")}
                 value={palette}
-                options={[...palettes.map((item) => ({ value: item.id, label: item.name })), { value: "custom", label: "Eigene Farbe" }]}
+                options={[...palettes.map((item) => ({ value: item.id, label: t(item.name) })), { value: "custom", label: t("Eigene Farbe") }]}
                 onChange={setPalette}
               />
             </div>
             <label className="setting-row color-setting">
-              <span><b>Eigene Akzentfarbe</b><small>Wird als eigene Palette gespeichert</small></span>
+              <span><b>{t("Eigene Akzentfarbe")}</b><small>{t("Wird als eigene Palette gespeichert")}</small></span>
               <span className="color-control">
                 <span>{customAccent.toUpperCase()}</span>
                 <input
                   type="color"
-                  aria-label="Eigene Akzentfarbe"
+                  aria-label={t("Eigene Akzentfarbe")}
                   value={customAccent}
                   onChange={(event) => { setCustomAccent(event.target.value); setPalette("custom"); }}
                 />
               </span>
             </label>
-            <div className="palette-preview" aria-label="Vorschau der aktiven Akzentfarben">
+            <div className="palette-preview" aria-label={t("Vorschau der aktiven Akzentfarben")}>
               <span className="palette-preview-primary" />
               <span className="palette-preview-secondary" />
               <span className="palette-preview-surface" />
-              <small>{palette === "custom" ? "Eigene Palette" : selectedPalette.name}</small>
+              <small>{palette === "custom" ? t("Eigene Palette") : t(selectedPalette.name)}</small>
             </div>
-            <div className="settings-section-label settings-section-spaced">WEITERE EINSTELLUNGEN</div>
-            <div className="setting-row"><span><b>Rastergröße</b><small>Zeichen pro Zeile</small></span><SettingsDropdown label="Rastergröße" value={gridSize} options={[{ value: 5, label: "Klein (5)" }, { value: 7, label: "Normal (7)" }, { value: 9, label: "Groß (9)" }]} onChange={setGridSize} placement="top" /></div>
-            <div className="setting-row"><span><b>Globale Tastenkombination</b><small>Programmfenster öffnen oder fokussieren</small></span><kbd>Strg + Shift + Leertaste</kbd></div>
-            <div className="setting-row"><span><b>Verlauf löschen</b><small>Zuletzt kopierte Zeichen entfernen</small></span><button className="danger" onClick={() => { setHistory([]); setSettings(false); }}>Leeren</button></div>
+            <div className="settings-section-label settings-section-spaced">{t("WEITERE EINSTELLUNGEN")}</div>
+            <div className="setting-row"><span><b>{t("Rastergröße")}</b><small>{t("Zeichen pro Zeile")}</small></span><SettingsDropdown label={t("Rastergröße")} value={gridSize} options={[{ value: 5, label: t("Klein (5)") }, { value: 7, label: t("Normal (7)") }, { value: 9, label: t("Groß (9)") }]} onChange={setGridSize} placement="top" /></div>
+            <div className="setting-row"><span><b>{t("Globale Tastenkombination")}</b><small>{t("Programmfenster öffnen oder fokussieren")}</small></span><kbd>{t("Strg + Shift + Leertaste")}</kbd></div>
+            <div className="setting-row"><span><b>{t("Verlauf löschen")}</b><small>{t("Zuletzt kopierte Zeichen entfernen")}</small></span><button className="danger" onClick={() => { setHistory([]); setSettings(false); }}>{t("Leeren")}</button></div>
             <footer>Glypha · Version 0.2.0</footer>
           </div>
         </div>
@@ -725,10 +792,10 @@ export default function App() {
             onSubmit={(event) => { event.preventDefault(); createCollection(); }}
           >
             <div className="modal-title">
-              <div><h2>Neue Sammlung</h2><p>Gib deiner Zeichen-Sammlung einen Namen.</p></div>
-              <button type="button" aria-label="Schließen" onClick={() => setCreateCollectionOpen(false)}><X /></button>
+              <div><h2>{t("Neue Sammlung")}</h2><p>{t("Gib deiner Zeichen-Sammlung einen Namen.")}</p></div>
+              <button type="button" aria-label={t("Schließen")} onClick={() => setCreateCollectionOpen(false)}><X /></button>
             </div>
-            <label className="collection-name-label" htmlFor="collection-name">Name</label>
+            <label className="collection-name-label" htmlFor="collection-name">{t("Name")}</label>
             <input
               id="collection-name"
               className="collection-name-input"
@@ -736,11 +803,11 @@ export default function App() {
               maxLength={36}
               value={newCollectionName}
               onChange={(event) => setNewCollectionName(event.target.value)}
-              placeholder="z. B. Mathe-Symbole"
+              placeholder={t("z. B. Mathe-Symbole")}
             />
             <div className="collection-modal-actions">
-              <button type="button" className="grid-control" onClick={() => setCreateCollectionOpen(false)}>Abbrechen</button>
-              <button type="submit" className="copy-button"><Plus /> Sammlung anlegen</button>
+              <button type="button" className="grid-control" onClick={() => setCreateCollectionOpen(false)}>{t("Abbrechen")}</button>
+              <button type="submit" className="copy-button"><Plus /> {t("Sammlung anlegen")}</button>
             </div>
           </form>
         </div>
@@ -750,11 +817,11 @@ export default function App() {
   );
 }
 
-function Info({ label, value, onCopy }: { label: string; value: string; onCopy: (text: string) => Promise<boolean> }) {
+function Info({ label, value, onCopy, copyTitle }: { label: string; value: string; onCopy: (text: string) => Promise<boolean>; copyTitle: string }) {
   return (
     <div className="info-row">
       <span>{label}</span>
-      <button title="Wert kopieren" onClick={() => void onCopy(value)}>{value}<Copy /></button>
+      <button title={copyTitle} onClick={() => void onCopy(value)}>{value}<Copy /></button>
     </div>
   );
 }

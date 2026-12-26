@@ -31,7 +31,7 @@
 </div>
 
 > [!NOTE]
-> The app's current interface is in **German**. This README is written in English.
+> The interface starts in **German**; switch between German and English in Settings. This README is written in English.
 
 <a id="features"></a>
 ## ✨ Features
@@ -56,6 +56,7 @@ Select any character to see its glyph and useful representations:
 
 ### Make it yours
 
+- Switch the interface between **German** and **English** in Settings.
 - Choose **light**, **dark**, or **system** appearance.
 - Pick a preset accent palette or choose a custom color.
 - Adjust the character grid density.

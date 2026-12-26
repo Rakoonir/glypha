@@ -1,4 +1,5 @@
 import type { GlyphCharacter } from "./characters";
+import { translate, type Language } from "./localization";
 
 type UnicodeRange = [number, number, string];
 type UnicodeName = [number, string, string];
@@ -98,6 +99,7 @@ function hangulName(codePoint: number): string {
 export function getUnicodeCharacter(
   codePoint: number,
   database: UnicodeDatabase,
+  language: Language = "de",
 ): GlyphCharacter | undefined {
   const category = findRange(database.categories, codePoint)?.[2];
   if (!category) return undefined;
@@ -114,7 +116,7 @@ export function getUnicodeCharacter(
         ? `CJK Unified Ideograph-${codePoint.toString(16).toUpperCase()}`
         : algorithmic
           ? `${algorithmic[2]}-${codePoint.toString(16).toUpperCase()}`
-        : categoryNames[category] ?? "Unicode-Zeichen");
+        : translate(language, categoryNames[category] ?? "Unicode-Zeichen"));
   const hex = codePoint.toString(16).toUpperCase().padStart(4, "0");
 
   return {
@@ -132,6 +134,7 @@ export function findUnicodeCharacters(
   scriptName: string,
   includeUnassigned: boolean,
   limit = 240,
+  language: Language = "de",
 ): GlyphCharacter[] {
   const term = query.trim().toLocaleLowerCase();
   const selectedBlock = database.blocks.find((block) => block[2] === blockName);
@@ -154,7 +157,7 @@ export function findUnicodeCharacters(
   if (cpMatch) {
     const codePoint = Number.parseInt(cpMatch[1], 16);
     if (codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)) {
-      const character = getUnicodeCharacter(codePoint, database);
+      const character = getUnicodeCharacter(codePoint, database, language);
       if (character && withinFilters(codePoint)) {
         return character.category && match(character) ? [character] : [];
       }
@@ -162,7 +165,7 @@ export function findUnicodeCharacters(
         const hex = codePoint.toString(16).toUpperCase().padStart(4, "0");
         return [{
           char: String.fromCodePoint(codePoint),
-          name: "Nicht zugewiesener Codepoint",
+          name: translate(language, "Nicht zugewiesener Codepoint"),
           category: findRange(database.blocks, codePoint)?.[2] ?? "Unicode",
           code: `U+${hex}`,
         }];
@@ -175,7 +178,7 @@ export function findUnicodeCharacters(
     const results: GlyphCharacter[] = [];
     for (const [codePoint, name] of database.names) {
       if (!withinFilters(codePoint)) continue;
-      const character = getUnicodeCharacter(codePoint, database);
+      const character = getUnicodeCharacter(codePoint, database, language);
       if (character && (name.toLocaleLowerCase().includes(term) || match(character))) {
         results.push({ ...character, name });
         if (results.length >= limit) return results;
@@ -191,7 +194,7 @@ export function findUnicodeCharacters(
       if (!generatedName.includes(term)) continue;
       for (let codePoint = start; codePoint <= end && results.length < limit; codePoint++) {
         if (!withinFilters(codePoint) || findName(database.names, codePoint)) continue;
-        const character = getUnicodeCharacter(codePoint, database);
+        const character = getUnicodeCharacter(codePoint, database, language);
         if (character) results.push(character);
       }
       if (results.length >= limit) return results;
@@ -208,7 +211,7 @@ export function findUnicodeCharacters(
   for (const [start, end] of ranges) {
     for (let codePoint = start; codePoint <= end && results.length < limit; codePoint++) {
       if (scriptName && !withinFilters(codePoint)) continue;
-      const character = getUnicodeCharacter(codePoint, database);
+      const character = getUnicodeCharacter(codePoint, database, language);
       if (character) {
         if (character.code === "U+0000" || ["Cc", "Cf", "Cs", "Zl", "Zp"].includes(findRange(database.categories, codePoint)?.[2] ?? "")) {
           continue;
@@ -218,7 +221,7 @@ export function findUnicodeCharacters(
         const hex = codePoint.toString(16).toUpperCase().padStart(4, "0");
         results.push({
           char: String.fromCodePoint(codePoint),
-          name: "Nicht zugewiesener Codepoint",
+          name: translate(language, "Nicht zugewiesener Codepoint"),
           category: findRange(database.blocks, codePoint)?.[2] ?? "Unicode",
           code: `U+${hex}`,
         });
