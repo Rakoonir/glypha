@@ -537,7 +537,7 @@ export default function App() {
             ✦ <span><b>{t("Schnell kopieren")}</b><p>{t("Doppelklick oder Strg+C kopiert. Rechtsklick öffnet weitere Aktionen.")}</p></span>
           </div>
           <button title={t("Einstellungen")} className="nav-item" onClick={() => setSettings(true)}><Settings2 /> {t("Einstellungen")}</button>
-          <div className="version">GLYPHA <span>v0.4.0</span></div>
+          <div className="version">GLYPHA <span>v0.5.0</span></div>
         </div>
       </aside>
 
@@ -824,7 +824,7 @@ export default function App() {
             <div className="setting-row"><span><b>{t("Rastergröße")}</b><small>{t("Zeichen pro Zeile")}</small></span><SettingsDropdown label={t("Rastergröße")} value={gridSize} options={[{ value: 5, label: t("Klein (5)") }, { value: 7, label: t("Normal (7)") }, { value: 9, label: t("Groß (9)") }]} onChange={setGridSize} placement="top" /></div>
             <div className="setting-row"><span><b>{t("Globale Tastenkombination")}</b><small>{t("Programmfenster öffnen oder fokussieren")}</small></span><kbd>{t("Strg + Shift + Leertaste")}</kbd></div>
             <div className="setting-row"><span><b>{t("Verlauf löschen")}</b><small>{t("Zuletzt kopierte Zeichen entfernen")}</small></span><button className="danger" onClick={() => { setHistory([]); setSettings(false); }}>{t("Leeren")}</button></div>
-            <footer>Glypha · Version 0.4.0</footer>
+            <footer>Glypha · Version 0.5.0</footer>
           </div>
         </div>
       )}

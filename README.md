@@ -7,7 +7,7 @@
 
 <p>
   <a href="https://github.com/Rakoonir/glypha">
-    <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-8B5CF6?style=for-the-badge">
+    <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-8B5CF6?style=for-the-badge">
   </a>
   <a href="https://tauri.app/">
     <img alt="Built with Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white">
