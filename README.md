@@ -31,7 +31,7 @@
 </div>
 
 > [!NOTE]
-> The interface starts in **German**; switch between German and English in Settings. This README is written in English.
+> The interface is available in German and English for now.
 
 <a id="features"></a>
 ## ✨ Features
