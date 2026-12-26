@@ -1,85 +1,171 @@
-# Glypha
+<div align="center">
 
-Glypha is a desktop character table for quickly finding, inspecting, and copying Unicode characters, symbols, and emoji. It is built with React, TypeScript, and Tauri.
+<h1>✦ Glypha</h1>
 
-> **Current interface language:** German. The descriptions and setup instructions in this README are in English.
+<p><strong>Find it. Inspect it. Copy it.</strong></p>
+<p>A polished desktop character table for Unicode, symbols, and emoji.</p>
 
-## Screenshots
+<p>
+  <a href="https://github.com/Rakoonir/glypha">
+    <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8B5CF6?style=for-the-badge">
+  </a>
+  <a href="https://tauri.app/">
+    <img alt="Built with Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white">
+  </a>
+  <a href="https://react.dev/">
+    <img alt="Built with React" src="https://img.shields.io/badge/React-18-149ECA?style=for-the-badge&logo=react&logoColor=white">
+  </a>
+  <a href="https://www.typescriptlang.org/">
+    <img alt="Written in TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white">
+  </a>
+</p>
 
-Add screenshots to `docs/screenshots/` and replace these placeholders with the corresponding image files:
+<p>
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#unicode-data">Unicode data</a>
+</p>
 
-<!-- Replace each placeholder path with a screenshot committed to docs/screenshots/. -->
+</div>
 
-![Glypha main window: character library and character details](docs/screenshots/main-window.png)
+> [!NOTE]
+> The app's current interface is in **German**. This README is written in English.
 
-![Glypha Unicode browser with block and script filters](docs/screenshots/unicode-browser.png)
+<a id="features"></a>
+## ✨ Features
 
-![Glypha settings and appearance options](docs/screenshots/settings.png)
+| Explore | What you can do |
+| --- | --- |
+| **Character library** | Browse useful symbols grouped into categories: popular characters, arrows, mathematics, currency, punctuation, geometry, stars and hearts, and Greek letters. |
+| **Unicode 17.0** | Search characters by glyph, name, or code point. Filter by Unicode block or script, include unassigned code points, and load more results as needed. |
+| **Emoji** | Browse a curated selection of emoji organized into categories. |
+| **Favorites & history** | Save favorite characters and quickly revisit recently copied ones. |
+| **Collections** | Create named collections, add or remove characters, and copy a complete collection as text. |
 
-## Features
+### Inspect every detail
 
-- **Character library:** Browse common symbols grouped into categories such as popular characters, arrows, mathematics, currency, punctuation, geometry, stars and hearts, and Greek letters.
-- **Unicode browser:** Search Unicode 17.0 character data by character, name, or code point. Filter by Unicode block or script, optionally include unassigned code points, and load more results as needed.
-- **Emoji library:** Browse a curated selection of emoji grouped into categories.
-- **Character details:** Inspect a selected character's Unicode code point, HTML decimal and hexadecimal entities, decimal value, and UTF-8 bytes. Glypha also indicates when a glyph may not be available in the system font.
-- **Copy actions:** Copy a character from its detail panel or by double-clicking its tile. Right-click a character for additional actions. Copy a complete collection with **Ctrl+Shift+C**.
-- **Favorites and history:** Keep frequently used characters in Favorites and revisit recently copied characters in the history.
-- **Collections:** Create multiple named collections, add or remove characters, and copy a collection as a string.
-- **Search and layout controls:** Search by character, name, Unicode code, category, or keyword. Adjust the character grid density.
-- **Appearance settings:** Choose light, dark, or system appearance; select an accent-color palette or a custom color.
-- **Keyboard shortcuts:** **Ctrl+C** copies the selected character, **Ctrl+Enter** adds or removes it from the active collection, and **Ctrl+Shift+Space** opens or focuses the Glypha window. On macOS, the character-copy shortcut also responds to **Command+C**.
-- **Persistent preferences:** Favorites, history, collections, theme, grid size, and appearance settings are saved locally in the app's web storage.
+Select any character to see its glyph and useful representations:
 
-## Using the app
+- Unicode code point
+- HTML decimal and hexadecimal entities
+- Decimal code point value
+- UTF-8 bytes
+- A best-effort check for missing system-font glyphs
 
-1. Choose a section from the sidebar: **All Characters**, **Unicode**, **Emojis**, **Favorites**, **Collections**, or **Recently Used**.
-2. Select a category or use the search field. In the Unicode browser, narrow results by block or script, or search for a code point such as `U+03C0`.
-3. Select a tile to show its details. Use the copy button, double-click the tile, or use the keyboard shortcut.
-4. Use the star to manage favorites. Use the collection action or right-click menu to add or remove a character from a collection.
-5. Open **Settings** to customize appearance, accent color, and grid size.
+### Make it yours
 
-The Unicode browser initially displays assigned characters. Enable **All Codepoints** to include unassigned code points in the selected range. Some characters may render differently or be unavailable depending on the fonts installed on your system.
+- Choose **light**, **dark**, or **system** appearance.
+- Pick a preset accent palette or choose a custom color.
+- Adjust the character grid density.
+- Collapse the sidebar to make more room for browsing.
 
-## Development
+Your favorites, history, collections, and appearance preferences are stored locally in the app.
+
+<a id="screenshots"></a>
+## 🖼️ Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/main-window.png" alt="Glypha's character library with a selected character and its Unicode details" width="100%">
+</p>
+<p align="center"><em>The character library: browse a category, search, then inspect or copy a character.</em></p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/unicode-browser.png">
+        <img src="docs/screenshots/unicode-browser.png" alt="Unicode browser with block and script filters" width="100%">
+      </a>
+      <br><sub><strong>Unicode browser</strong><br>Search Unicode 17.0 and filter by block or script.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/settings.png">
+        <img src="docs/screenshots/settings.png" alt="Glypha appearance and grid settings" width="100%">
+      </a>
+      <br><sub><strong>Personalize Glypha</strong><br>Choose a theme, accent color, and grid size.</sub>
+    </td>
+  </tr>
+</table>
+
+<a id="get-started"></a>
+## 🚀 Get started
 
 ### Requirements
 
-- Node.js and npm
-- Rust toolchain (stable)
+- [Node.js](https://nodejs.org/) and npm
+- [Rust](https://www.rust-lang.org/tools/install) (stable toolchain)
 - The native build prerequisites for Tauri on your operating system
 
-See the [Tauri prerequisites guide](https://tauri.app/start/prerequisites/) for platform-specific setup instructions.
+> [!TIP]
+> Follow the [Tauri prerequisites guide](https://tauri.app/start/prerequisites/) for platform-specific dependencies.
 
-### Run locally
+### Run the desktop app
 
-```sh
+```bash
 npm install
 npm run tauri dev
 ```
 
-### Build a distributable
+### Build an installer
 
-```sh
+```bash
 npm run tauri build
 ```
 
-The Tauri bundler creates installers or app bundles for the target platform. Build prerequisites and output formats vary by operating system.
+Tauri creates the platform-specific application bundle or installer. Available formats depend on your operating system and installed build prerequisites.
 
-### Web development
+<details>
+  <summary><strong>Run only the web frontend</strong></summary>
 
-To run only the Vite frontend in a browser:
+  ```bash
+  npm run dev
+  ```
 
-```sh
-npm run dev
-```
+  This starts the Vite development server without launching the native Tauri window.
+</details>
 
-## Technology and data
+## 🧭 Using Glypha
 
-- [React](https://react.dev/) and [TypeScript](https://www.typescriptlang.org/) power the user interface.
-- [Tauri 2](https://tauri.app/) packages the app as a desktop application and provides clipboard and global-shortcut integrations.
-- The Unicode browser uses bundled Unicode 17.0 data in `public/unicode-17.json`.
-- Unicode data is derived from the Unicode Character Database. See [`public/UNICODE-DATA-NOTICE.txt`](public/UNICODE-DATA-NOTICE.txt) and the [Unicode terms of use](https://www.unicode.org/terms_of_use.html) for attribution and licensing information.
+1. Pick a section in the sidebar: **All Characters**, **Unicode**, **Emojis**, **Favorites**, **Collections**, or **Recently Used**.
+2. Select a category or type in the search field. In the Unicode browser, search by name or enter a code point such as `U+03C0`.
+3. Select a tile to open its details. Click **Copy Character** or double-click the tile to copy it.
+4. Click the star to favorite a character. Use the collection action or right-click menu to add it to a collection.
+5. Open **Settings** to adjust the theme, colors, and grid size.
 
-## AI-assisted development
+By default, the Unicode browser shows assigned characters. Turn on **All Codepoints** to include unassigned values in the selected range. Rendering depends on the fonts available on your system, so some glyphs may look different or be unavailable.
 
-Glypha was created with the assistance of AI tools. The project is maintained by its author, who is responsible for reviewing and validating changes to the code and application.
+<a id="keyboard-shortcuts"></a>
+## ⌨️ Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+C` / `⌘+C` | Copy the selected character |
+| `Ctrl+Enter` / `⌘+Enter` | Add or remove the selected character from the active collection |
+| `Ctrl+Shift+C` / `⌘+Shift+C` | Copy the active collection |
+| `Ctrl+Shift+Space` | Open or focus the Glypha window |
+| `Double-click` a character | Copy it |
+| `Right-click` a character | Open character actions |
+| `Esc` | Close the character menu or exit selection mode |
+
+<a id="unicode-data"></a>
+## 🔤 Unicode data
+
+The Unicode browser uses the bundled **Unicode 17.0** dataset at [`public/unicode-17.json`](public/unicode-17.json), derived from the Unicode Character Database.
+
+> [!IMPORTANT]
+> Unicode data has its own attribution and terms of use. See [`public/UNICODE-DATA-NOTICE.txt`](public/UNICODE-DATA-NOTICE.txt) and the [Unicode terms of use](https://www.unicode.org/terms_of_use.html).
+
+## 🧰 Built with
+
+- [React](https://react.dev/) and [TypeScript](https://www.typescriptlang.org/) for the interface
+- [Tauri 2](https://tauri.app/) for the desktop application, clipboard, and global shortcut
+- [Vite](https://vite.dev/) for frontend development and bundling
+
+## 🤖 AI-assisted development
+
+Glypha was developed with the assistance of AI tools. Its author maintains the project and is responsible for reviewing and validating changes to the code and application.
+
+<div align="center">
+  <sub>Made for all the characters your keyboard forgot.</sub>
+</div>
